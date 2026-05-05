@@ -12,10 +12,8 @@ import 'entities/entities.dart';
 /// * callConnected(dynamic)
 
 class FlutterCallkitIncoming {
-  static const MethodChannel _channel =
-      MethodChannel('flutter_callkit_incoming');
-  static const EventChannel _eventChannel =
-      EventChannel('flutter_callkit_incoming_events');
+  static const MethodChannel _channel = MethodChannel('flutter_callkit_incoming');
+  static const EventChannel _eventChannel = EventChannel('flutter_callkit_incoming_events');
 
   /// Listen to event callback from [FlutterCallkitIncoming].
   ///
@@ -34,8 +32,7 @@ class FlutterCallkitIncoming {
   /// Event.ACTION_CALL_TOGGLE_AUDIO_SESSION - only iOS
   /// Event.DID_UPDATE_DEVICE_PUSH_TOKEN_VOIP - only iOS
   /// }
-  static Stream<CallEvent?> get onEvent =>
-      _eventChannel.receiveBroadcastStream().map(_receiveCallEvent);
+  static Stream<CallEvent?> get onEvent => _eventChannel.receiveBroadcastStream().map(_receiveCallEvent);
 
   /// Show Callkit Incoming.
   /// On iOS, using Callkit. On Android, using a custom UI.
@@ -73,8 +70,7 @@ class FlutterCallkitIncoming {
   /// On iOS, using Callkit(update call ui).
   /// On Android, Nothing(only callback event listener).
   static Future<bool> isMuted(String id) async {
-    return (await _channel.invokeMethod("isMuted", {'id': id})) as bool? ??
-        false;
+    return (await _channel.invokeMethod("isMuted", {'id': id})) as bool? ?? false;
   }
 
   /// Hold an Ongoing call.
@@ -115,6 +111,21 @@ class FlutterCallkitIncoming {
   /// On Android: return Empty
   static Future getDevicePushTokenVoIP() async {
     return await _channel.invokeMethod("getDevicePushTokenVoIP");
+  }
+
+  /// Set speaker output directly via AVAudioSession (iOS only).
+  /// Bypasses RTCAudioSession to avoid persistent overrides that
+  /// prevent CallKit from toggling speaker back off.
+  /// Uses transient overrideOutputAudioPort — ideal for interactive toggles.
+  static Future<bool> setSpeaker(bool enabled) async {
+    return await _channel.invokeMethod<bool>("setSpeaker", enabled) ?? false;
+  }
+
+  /// Persistent speaker recovery after ADM restart (iOS only).
+  /// Uses setCategory(.defaultToSpeaker) which survives subsequent
+  /// setCategory calls from WebRTC, unlike overrideOutputAudioPort.
+  static Future<bool> reapplySpeaker(bool enabled) async {
+    return await _channel.invokeMethod<bool>("reapplySpeaker", enabled) ?? false;
   }
 
   /// Silence CallKit events

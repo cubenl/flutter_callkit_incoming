@@ -25,14 +25,11 @@ class CallingPageState extends State<CallingPage> {
 
   void startTimer() {
     const oneSec = Duration(seconds: 1);
-    _timer = Timer.periodic(
-      oneSec,
-      (Timer timer) {
-        setState(() {
-          _start++;
-        });
-      },
-    );
+    _timer = Timer.periodic(oneSec, (Timer timer) {
+      setState(() {
+        _start++;
+      });
+    });
   }
 
   String intToTimeLeft(int value) {
@@ -47,11 +44,9 @@ class CallingPageState extends State<CallingPage> {
     return result;
   }
 
-
   @override
   Widget build(BuildContext context) {
-    final params = jsonDecode(jsonEncode(
-        ModalRoute.of(context)!.settings.arguments as Map<dynamic, dynamic>));
+    final params = jsonDecode(jsonEncode(ModalRoute.of(context)!.settings.arguments as Map<dynamic, dynamic>));
     print(ModalRoute.of(context)!.settings.arguments);
     calling = CallKitParams.fromJson(params);
 
@@ -69,10 +64,7 @@ class CallingPageState extends State<CallingPage> {
               Text(timeDisplay),
               const Text('Calling...'),
               TextButton(
-                style: ButtonStyle(
-                  foregroundColor:
-                      MaterialStateProperty.all<Color>(Colors.blue),
-                ),
+                style: ButtonStyle(foregroundColor: MaterialStateProperty.all<Color>(Colors.blue)),
                 onPressed: () async {
                   if (calling != null) {
                     await makeFakeConnectedCall(calling!.id!);
@@ -82,10 +74,7 @@ class CallingPageState extends State<CallingPage> {
                 child: const Text('Fake Connected Call'),
               ),
               TextButton(
-                style: ButtonStyle(
-                  foregroundColor:
-                      MaterialStateProperty.all<Color>(Colors.blue),
-                ),
+                style: ButtonStyle(foregroundColor: MaterialStateProperty.all<Color>(Colors.blue)),
                 onPressed: () async {
                   if (calling != null) {
                     await makeEndCall(calling!.id!);
@@ -95,14 +84,13 @@ class CallingPageState extends State<CallingPage> {
                   await requestHttp('END_CALL');
                 },
                 child: const Text('End Call'),
-              )
+              ),
             ],
           ),
         ),
       ),
     );
   }
-
 
   Future<void> makeFakeConnectedCall(id) async {
     await FlutterCallkitIncoming.setCallConnected(id);
@@ -114,8 +102,7 @@ class CallingPageState extends State<CallingPage> {
 
   //check with https://webhook.site/#!/2748bc41-8599-4093-b8ad-93fd328f1cd2
   Future<void> requestHttp(content) async {
-    get(Uri.parse(
-        'https://webhook.site/2748bc41-8599-4093-b8ad-93fd328f1cd2?data=$content'));
+    get(Uri.parse('https://webhook.site/2748bc41-8599-4093-b8ad-93fd328f1cd2?data=$content'));
   }
 
   @override

@@ -39,9 +39,7 @@ class HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Plugin example app'),
-      ),
+      appBar: AppBar(title: const Text('Plugin example app')),
       body: Padding(
         padding: const EdgeInsets.all(10.0),
         child: Column(
@@ -78,21 +76,16 @@ class HomePageState extends State<HomePage> {
             ),
             Expanded(
               child: LayoutBuilder(
-                builder:
-                    (BuildContext context, BoxConstraints viewportConstraints) {
+                builder: (BuildContext context, BoxConstraints viewportConstraints) {
                   if (textEvents.isNotEmpty) {
                     return SingleChildScrollView(
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: viewportConstraints.maxHeight,
-                        ),
+                        constraints: BoxConstraints(minHeight: viewportConstraints.maxHeight),
                         child: Text(textEvents),
                       ),
                     );
                   } else {
-                    return const Center(
-                      child: Text('No Event'),
-                    );
+                    return const Center(child: Text('No Event'));
                   }
                 },
               ),
@@ -106,10 +99,9 @@ class HomePageState extends State<HomePage> {
   Future<void> requestNotificationPermission() async {
     await FlutterCallkitIncoming.requestNotificationPermission({
       "title": "Notification Permission",
-      "rationaleMessagePermission":
-          "Notification permission is required, to show notification.",
+      "rationaleMessagePermission": "Notification permission is required, to show notification.",
       "postNotificationMessageRequired":
-          "Notification permission is required, Please allow notification permission from setting."
+          "Notification permission is required, Please allow notification permission from setting.",
     });
   }
 
@@ -164,7 +156,8 @@ class HomePageState extends State<HomePage> {
           logoUrl: 'assets/test.png',
           ringtonePath: 'system_ringtone_default',
           backgroundColor: '#0955fa',
-          backgroundUrl: 'https://fastly.picsum.photos/id/773/200/300.jpg?hmac=nhH4e4UtqcS6I0hy7eCr9waIFzMYNaMkzety6PQnOHM',
+          backgroundUrl:
+              'https://fastly.picsum.photos/id/773/200/300.jpg?hmac=nhH4e4UtqcS6I0hy7eCr9waIFzMYNaMkzety6PQnOHM',
           actionColor: '#4CAF50',
           textColor: '#ffffff',
           incomingCallNotificationChannelName: 'Incoming Call',
@@ -201,22 +194,20 @@ class HomePageState extends State<HomePage> {
   Future<void> startOutGoingCall() async {
     _currentUuid = _uuid.v4();
     final params = CallKitParams(
-        id: _currentUuid,
-        nameCaller: 'Hien Nguyen',
-        handle: '0123456789',
-        type: 1,
-        extra: <String, dynamic>{'userId': '1a2b3c4d'},
-        ios: const IOSParams(handleType: 'generic'),
-        callingNotification: const NotificationParams(
-          showNotification: true,
-          isShowCallback: true,
-          subtitle: 'Calling...',
-          callbackText: 'Hang Up',
-        ),
-        android: const AndroidParams(
-          isCustomNotification: true,
-          isShowCallID: true,
-        ));
+      id: _currentUuid,
+      nameCaller: 'Hien Nguyen',
+      handle: '0123456789',
+      type: 1,
+      extra: <String, dynamic>{'userId': '1a2b3c4d'},
+      ios: const IOSParams(handleType: 'generic'),
+      callingNotification: const NotificationParams(
+        showNotification: true,
+        isShowCallback: true,
+        subtitle: 'Calling...',
+        callbackText: 'Hang Up',
+      ),
+      android: const AndroidParams(isCustomNotification: true, isShowCallID: true),
+    );
     await FlutterCallkitIncoming.startCall(params);
   }
 
@@ -230,8 +221,7 @@ class HomePageState extends State<HomePage> {
   }
 
   Future<void> getDevicePushTokenVoIP() async {
-    var devicePushTokenVoIP =
-        await FlutterCallkitIncoming.getDevicePushTokenVoIP();
+    var devicePushTokenVoIP = await FlutterCallkitIncoming.getDevicePushTokenVoIP();
     print(devicePushTokenVoIP);
   }
 
@@ -246,14 +236,12 @@ class HomePageState extends State<HomePage> {
           case Event.actionCallStart:
             // TODO: started an outgoing call
             // TODO: show screen calling in Flutter
-            NavigationService.instance
-                .pushNamedIfNotCurrent(AppRoute.callingPage, args: event.body);
+            NavigationService.instance.pushNamedIfNotCurrent(AppRoute.callingPage, args: event.body);
             break;
           case Event.actionCallAccept:
             // TODO: accepted an incoming call
             // TODO: show screen calling in Flutter
-            NavigationService.instance
-                .pushNamedIfNotCurrent(AppRoute.callingPage, args: event.body);
+            NavigationService.instance.pushNamedIfNotCurrent(AppRoute.callingPage, args: event.body);
             break;
           case Event.actionCallDecline:
             // TODO: declined an incoming call
@@ -302,8 +290,7 @@ class HomePageState extends State<HomePage> {
 
   //check with https://events.hiennv.com
   Future<void> requestHttp(content) async {
-    get(Uri.parse(
-        'https://events.hiennv.com/api/logs?data=$content'));
+    get(Uri.parse('https://events.hiennv.com/api/logs?data=$content'));
   }
 
   void onEvent(CallEvent event) {
