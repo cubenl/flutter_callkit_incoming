@@ -34,6 +34,19 @@ When an incoming call notification is posted, the notification channel's one-sho
 
 Android 16 silently ignores `Vibrator.vibrate()` calls without `AudioAttributes` when in vibrate mode. Added `AudioAttributes` with `USAGE_NOTIFICATION_RINGTONE` to the vibrate call so Android treats it as a call-related vibration that should work in vibrate mode.
 
+### Android: Multi-call ringtone suppression
+
+**5. Ringtone and vibration play on top of an active call**
+
+Upstream `CallkitSoundPlayerManager.play()` always starts the system ringtone and vibration when a new incoming call notification is posted, regardless of whether the device already holds an active voice call. iOS handles this natively via CallKit's call-waiting flow, but on Android the ringtone (on `STREAM_RING`) plays through the active call audio (`STREAM_VOICE_CALL`) and the vibration runs on top. Result: a second incoming call disrupts the first one with a continuous ringtone-loop and vibration.
+
+**Fix:**
+- At the start of `play()`, read `AudioManager.mode`
+- If the mode is `MODE_IN_COMMUNICATION` or `MODE_IN_CALL`, skip the entire body (no sound, no vibration, no `ACTION_SCREEN_OFF` receiver registration)
+- The heads-up notification still appears so the user can see the second incoming call
+
+This preserves Mick's earlier vibration fix for the single-call happy path: the audio-attributes vibrator only starts when the device is not already in a call.
+
 ### iOS: Speaker management for WebRTC
 
 WebRTC's `RTCAudioSession` maintains internal state and actively reverts external audio route changes. This prevents CallKit's native speaker toggle from working — toggling speaker ON via CallKit gets immediately reverted by RTCAudioSession. This fork bypasses RTCAudioSession entirely and manages speaker state via `AVAudioSession.overrideOutputAudioPort` with a time-based protection window.
@@ -60,6 +73,7 @@ WebRTC's `RTCAudioSession` maintains internal state and actively reverts externa
 | `CallkitIncomingBroadcastReceiver.kt` | `ACTION_CALL_CONNECTED` starts foreground service instead of showing a regular notification |
 | `CallkitNotificationManager.kt` | Disabled vibration on incoming channel, removed `DEFAULT_VIBRATE` from builder, bumped channel ID to `_v2`, reversed notification/vibration order |
 | `CallkitSoundPlayerManager.kt` | Added `AudioAttributes` with `USAGE_NOTIFICATION_RINGTONE` to `vibrate()` call for Android 16+ compatibility |
+| `CallkitSoundPlayerManager.kt` | Added `AudioManager.mode` guard at the start of `play()` to skip ringtone + vibration when the device is already in a voice call (multi-call suppression) |
 
 **iOS:**
 

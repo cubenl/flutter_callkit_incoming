@@ -11,8 +11,13 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.*
 import android.text.TextUtils
+import android.util.Log
 
 class CallkitSoundPlayerManager(private val context: Context) {
+
+    companion object {
+        private const val TAG = "CallkitSoundPlayer"
+    }
 
     private var vibrator: Vibrator? = null
     private var audioManager: AudioManager? = null
@@ -34,6 +39,19 @@ class CallkitSoundPlayerManager(private val context: Context) {
 
 
     fun play(data: Bundle) {
+        // Multi-call guard: if the device is already in a voice call (our own SIP call
+        // is in MODE_IN_COMMUNICATION, or another phone app holds MODE_IN_CALL), playing
+        // a full ringtone and vibration on top of the active audio is disruptive. Android
+        // / Telecom expects a quiet "call waiting" experience in this case. Skip both the
+        // sound and the vibration entirely; the heads-up notification still informs the
+        // user about the second incoming call.
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val mode = am?.mode
+        if (mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_IN_CALL) {
+            Log.i(TAG, "play() skipped: device already in audio mode=$mode (existing call active)")
+            return
+        }
+
         this.isPlaying = true
         this.prepare()
         this.playSound(data)
