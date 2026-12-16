@@ -1,3 +1,10 @@
+//  Modification by Signify in this file are under the following license:
+//
+//  Copyright 2024, Signify Holding
+//  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+//  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+//  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 package com.hiennv.flutter_callkit_incoming
 
 import android.Manifest
@@ -7,11 +14,14 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -40,12 +50,19 @@ class CallkitNotificationManager(
         const val EXTRA_TIME_START_CALL = "EXTRA_TIME_START_CALL"
 
         const val NOTIFICATION_CHANNEL_ID_INCOMING = "callkit_incoming_channel_id_v2"
+        private const val LEGACY_NOTIFICATION_CHANNEL_ID_INCOMING = "callkit_incoming_channel_id"
         const val NOTIFICATION_CHANNEL_ID_ONGOING = "callkit_ongoing_channel_id"
         const val NOTIFICATION_CHANNEL_ID_MISSED = "callkit_missed_channel_id"
 
+        private const val ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION"
+        private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
     }
 
     private var dataNotificationPermission: Map<String, Any> = HashMap()
+
+    // Start Signify modification
+    private var volumeKeyReceiver: VolumeKeyBroadcastReceiver? = null
+    // End Signify modification
 
     private var notificationBuilder: NotificationCompat.Builder? = null
     private var notificationViews: RemoteViews? = null
@@ -199,10 +216,6 @@ class CallkitNotificationManager(
         var smallIcon = context.applicationInfo.icon
         if (typeCall > 0) {
             smallIcon = R.drawable.ic_video
-        } else {
-            if (smallIcon >= 0) {
-                smallIcon = R.drawable.ic_accept
-            }
         }
         notificationBuilder?.setSmallIcon(smallIcon)
         val actionColor = data.getString(CallkitConstants.EXTRA_CALLKIT_ACTION_COLOR, "#4CAF50")
@@ -336,7 +349,7 @@ class CallkitNotificationManager(
                 val textAccept = data.getString(CallkitConstants.EXTRA_CALLKIT_TEXT_ACCEPT, "")
                 val acceptAction: NotificationCompat.Action = NotificationCompat.Action.Builder(
                     R.drawable.ic_accept,
-                    if (TextUtils.isEmpty(textDecline)) context.getString(R.string.text_accept) else textAccept,
+                    if (TextUtils.isEmpty(textAccept)) context.getString(R.string.text_accept) else textAccept,
                     getAcceptPendingIntent(notificationId, data)
                 ).build()
                 notificationBuilder?.addAction(acceptAction)
@@ -415,14 +428,10 @@ class CallkitNotificationManager(
         createNotificationChanel(data);
         val missedCallSound: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val typeCall = data.getInt(CallkitConstants.EXTRA_CALLKIT_TYPE, -1)
-        var smallIcon = context.applicationInfo.icon
-        if (typeCall > 0) {
-            smallIcon = R.drawable.ic_video_missed
-        } else {
-            if (smallIcon >= 0) {
-                smallIcon = R.drawable.ic_call_missed
-            }
-        }
+        // A missed call always uses a missed-call glyph; the old `smallIcon >= 0`
+        // guard was dead (resource ids are never negative) and only obscured that.
+        val smallIcon =
+            if (typeCall > 0) R.drawable.ic_video_missed else R.drawable.ic_call_missed
         notificationMissingBuilder =
             NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID_MISSED)
         notificationMissingBuilder?.setChannelId(NOTIFICATION_CHANNEL_ID_MISSED)
@@ -589,12 +598,10 @@ class CallkitNotificationManager(
             data.getBoolean(CallkitConstants.EXTRA_CALLKIT_CALLING_SHOW, true)
         if (!isCallingNotificationShow) return null
 
-        val callingId = data.getString(
+        val onGoingNotificationId = data.getString(
             CallkitConstants.EXTRA_CALLKIT_CALLING_ID,
             data.getString(CallkitConstants.EXTRA_CALLKIT_ID, "callkit_incoming")
-        )
-
-        val onGoingNotificationId = ("ongoing_$callingId").hashCode()
+        ).hashCode()
 
         notificationOngoingBuilder = NotificationCompat.Builder(
             context, NOTIFICATION_CHANNEL_ID_ONGOING
@@ -619,10 +626,6 @@ class CallkitNotificationManager(
         var smallIcon = context.applicationInfo.icon
         if (typeCall > 0) {
             smallIcon = R.drawable.ic_video
-        } else {
-            if (smallIcon >= 0) {
-                smallIcon = R.drawable.ic_accept
-            }
         }
         notificationOngoingBuilder?.setSmallIcon(smallIcon)
 
@@ -824,8 +827,19 @@ class CallkitNotificationManager(
         return notification?.let { CallkitNotification(onGoingNotificationId, it) }
     }
 
-
     fun clearIncomingNotification(data: Bundle, isAccepted: Boolean) {
+        // Start Signify modification
+        // Unregister volume key receiver
+        volumeKeyReceiver?.let {
+            try {
+                context.unregisterReceiver(it)
+            } catch (e: Exception) {
+                // Ignore Receiver may not be registered
+            }
+            volumeKeyReceiver = null
+        }
+        // End Signify modification
+
         callkitSoundPlayerManager?.stop()
 
         context.sendBroadcast(CallkitIncomingActivity.getIntentEnded(context, isAccepted))
@@ -872,7 +886,11 @@ class CallkitNotificationManager(
     private fun incomingChannelEnabled(): Boolean = getNotificationManager().run {
         val channel = getNotificationChannel(NOTIFICATION_CHANNEL_ID_INCOMING)
 
-        return areNotificationsEnabled() && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && channel != null && channel.importance > NotificationManagerCompat.IMPORTANCE_NONE) || Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+        return areNotificationsEnabled() &&
+            ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                channel != null &&
+                channel.importance > NotificationManagerCompat.IMPORTANCE_NONE) ||
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
     }
 
     fun createNotificationChanel(data: Bundle) {
@@ -991,6 +1009,23 @@ class CallkitNotificationManager(
         return NotificationManagerCompat.from(context)
     }
 
+    // Start Signify modification
+    inner class VolumeKeyBroadcastReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_VOLUME_CHANGED) {
+                val streamType =
+                    intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1)
+                if (streamType != AudioManager.STREAM_RING) {
+                    return
+                }
+                if (callkitSoundPlayerManager?.isPlaying == true) {
+                    callkitSoundPlayerManager.stop()
+                }
+            }
+        }
+    }
+    // End Signify modification
+
     @SuppressLint("MissingPermission")
     fun showIncomingNotification(data: Bundle) {
         val callkitNotification = getIncomingNotification(data)
@@ -1001,6 +1036,13 @@ class CallkitNotificationManager(
         }
         if (incomingChannelEnabled()) {
             callkitSoundPlayerManager?.play(data)
+            // Start Signify modification
+            volumeKeyReceiver = VolumeKeyBroadcastReceiver()
+            context.registerReceiver(
+                volumeKeyReceiver,
+                IntentFilter(ACTION_VOLUME_CHANGED)
+            )
+            // End Signify modification
         }
     }
 
@@ -1012,6 +1054,7 @@ class CallkitNotificationManager(
                 callkitNotification.id, it.notification
             )
         }
+        callkitSoundPlayerManager?.stop()
     }
 
 
@@ -1095,6 +1138,7 @@ class CallkitNotificationManager(
                                         Uri.fromParts("package", it.packageName, null)
                                     )
                                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
                                     it.startActivity(intent)
                                 }
                             } else {
@@ -1109,6 +1153,7 @@ class CallkitNotificationManager(
                                         Uri.fromParts("package", it.packageName, null)
                                     )
                                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
                                     it.startActivity(intent)
                                 }
                             }
